@@ -28,6 +28,21 @@ interface AdminContextType {
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message) return message;
+  }
+  return "Unable to load store data.";
+}
+
+function isRlsStackDepthError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const details = error as { code?: unknown; message?: unknown };
+  return details.code === "54001" || (typeof details.message === "string" && /stack depth limit exceeded/i.test(details.message));
+}
+
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -49,10 +64,22 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       }
 
       const { isAdmin } = await getAdminSession();
-      const [productsData, categoriesData] = await Promise.all([
-        fetchProducts(isAdmin),
-        fetchCategories(isAdmin),
-      ]);
+      let productsData: Product[];
+      let categoriesData: Category[];
+      try {
+        [productsData, categoriesData] = await Promise.all([
+          fetchProducts(isAdmin),
+          fetchCategories(isAdmin),
+        ]);
+      } catch (err) {
+        // Keep the storefront available for admin sessions until the database
+        // migration that fixes recursive admin RLS policies has been applied.
+        if (!isAdmin || !isRlsStackDepthError(err)) throw err;
+        [productsData, categoriesData] = await Promise.all([
+          fetchProducts(false),
+          fetchCategories(false),
+        ]);
+      }
       setProducts(productsData);
       setCategories(categoriesData);
 
@@ -81,7 +108,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         setDashboardStats({ totalRevenue: 0, totalOrders: 0, totalCustomers: 0 });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load store data.");
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
