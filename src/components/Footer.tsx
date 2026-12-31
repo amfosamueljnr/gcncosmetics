@@ -69,9 +69,9 @@ export default function Footer() {
                 {item}
               </Link>
             ))}
-            <Link to="/admin/login" className="font-body text-xs text-muted-foreground transition-colors hover:text-accent">
+            {/* <Link to="/admin/login" className="font-body text-xs text-muted-foreground transition-colors hover:text-accent">
               Admin dashboard
-            </Link>
+            </Link> */}
           </div>
         </div>
       </div>
