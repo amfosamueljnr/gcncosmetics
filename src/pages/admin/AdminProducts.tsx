@@ -39,6 +39,18 @@ const emptyProduct: Omit<Product, "id"> = {
   status: "draft",
 };
 
+function describeSaveError(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const details = error as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown };
+    const message = typeof details.message === "string" ? details.message : "Unable to save product.";
+    const code = typeof details.code === "string" ? ` (${details.code})` : "";
+    const extra = [details.details, details.hint].filter((value): value is string => typeof value === "string" && value.length > 0);
+    return `${message}${code}${extra.length ? ` — ${extra.join("; ")}` : ""}`;
+  }
+  return "Please try again.";
+}
+
 export default function AdminProducts() {
   const { products, categories, loading, error, addProduct, updateProduct, deleteProduct } = useAdmin();
   const [search, setSearch] = useState("");
@@ -77,7 +89,7 @@ export default function AdminProducts() {
       }
       setDialogOpen(false);
     } catch (err) {
-      toast({ title: "Unable to save product", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+      toast({ title: "Unable to save product", description: describeSaveError(err), variant: "destructive" });
     }
   };
 
@@ -86,7 +98,7 @@ export default function AdminProducts() {
       await deleteProduct(id);
       toast({ title: "Product deleted", description: name });
     } catch (err) {
-      toast({ title: "Unable to delete product", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+      toast({ title: "Unable to delete product", description: describeSaveError(err), variant: "destructive" });
     }
   };
 

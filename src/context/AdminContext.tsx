@@ -138,7 +138,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const addProduct = useCallback(
     async (product: Omit<Product, "id">) => {
       const categoryId = await categoryIdForSlug(product.category);
-      const { error: insertError } = await supabase.from("products").insert(productToRow(product, categoryId));
+      const { error: insertError } = await supabase
+        .from("products")
+        .insert(productToRow(product, categoryId))
+        .select("id")
+        .single();
       if (insertError) throw insertError;
       await refresh();
     },
@@ -154,7 +158,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       const { error: updateError } = await supabase
         .from("products")
         .update(productToRow(next, categoryId))
-        .eq("id", id);
+        .eq("id", id)
+        .select("id")
+        .single();
 
       if (updateError) throw updateError;
       await refresh();
