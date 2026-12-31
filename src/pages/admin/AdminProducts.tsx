@@ -124,21 +124,28 @@ export default function AdminProducts() {
     });
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.currentTarget.files;
-    if (!files) return;
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files ?? []);
+    e.currentTarget.value = "";
+    if (files.length === 0) return;
 
-    Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result;
-        if (typeof result === "string") {
-          updateField("images", [...form.images, result]);
-          toast({ title: "Image uploaded", description: file.name });
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    try {
+      const images = await Promise.all(files.map((file) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(`Could not read ${file.name}.`));
+        reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+        reader.readAsDataURL(file);
+      })));
+
+      setForm((current) => ({ ...current, images: [...current.images, ...images] }));
+      toast({ title: `${images.length} image${images.length === 1 ? "" : "s"} added` });
+    } catch (error) {
+      toast({
+        title: "Unable to read images",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const removeImage = (index: number) => {

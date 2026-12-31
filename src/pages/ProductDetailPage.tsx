@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ChevronRight, Minus, Plus, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus, Heart } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -17,9 +17,30 @@ export default function ProductDetailPage() {
   const { addItem } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
 
+  const [activeImage, setActiveImage] = useState(0);
+  const touchStartX = useRef<number | null>(null);
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<"description" | "materials">("description");
+  const images = product?.images.filter(Boolean) ?? [];
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [id]);
+
+  const showImage = (index: number) => {
+    if (images.length === 0) return;
+    setActiveImage((index + images.length) % images.length);
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const distance = event.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(distance) < 35 || images.length < 2) return;
+    event.preventDefault();
+    showImage(activeImage + (distance < 0 ? 1 : -1));
+  };
 
   if (loading) {
     return (
@@ -92,13 +113,60 @@ export default function ProductDetailPage() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="aspect-[3/4] overflow-hidden rounded-card bg-secondary">
-              <img
-                src={product.images[0]}
-                alt={product.name}
-                className="h-full w-full object-cover"
-              />
+            <div
+              className="relative aspect-[3/4] overflow-hidden rounded-card bg-secondary"
+              onTouchStart={(event) => { touchStartX.current = event.touches[0].clientX; }}
+              onTouchEnd={handleTouchEnd}
+            >
+              {images[activeImage] ? (
+                <img
+                  src={images[activeImage]}
+                  alt={`${product.name} image ${activeImage + 1} of ${images.length}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No image available</div>
+              )}
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous product image"
+                    onClick={() => showImage(activeImage - 1)}
+                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 shadow-card"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next product image"
+                    onClick={() => showImage(activeImage + 1)}
+                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 shadow-card"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-foreground/70 px-3 py-1 text-xs text-background">
+                    {activeImage + 1} / {images.length}
+                  </span>
+                </>
+              )}
             </div>
+            {images.length > 1 && (
+              <div className="mt-3 flex gap-3 overflow-x-auto pb-1" aria-label="Product images">
+                {images.map((image, index) => (
+                  <button
+                    key={`${product.id}-${index}`}
+                    type="button"
+                    aria-label={`Show product image ${index + 1}`}
+                    aria-pressed={index === activeImage}
+                    onClick={() => showImage(index)}
+                    className={`h-20 w-16 shrink-0 overflow-hidden rounded-md border-2 ${index === activeImage ? "border-primary" : "border-transparent"}`}
+                  >
+                    <img src={image} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
 
           {/* Details */}
