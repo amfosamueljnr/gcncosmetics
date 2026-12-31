@@ -212,22 +212,35 @@ export function mapOrder(row: OrderRow): Order {
   };
 }
 
-export async function fetchProducts() {
-  const { data, error } = await supabase
+export async function fetchProducts(includeDrafts = false) {
+  let query = supabase
     .from("products")
     .select("*, categories(name, slug)")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false });
+    .eq("is_active", true);
+
+  // Anonymous sessions can only read published products under the RLS policy.
+  // Admin sessions can also read drafts, which the dashboard needs to manage.
+  if (!includeDrafts) query = query.eq("status", "published");
+
+  const { data, error } = await query.order("created_at", { ascending: false });
 
   if (error) throw error;
   return (data ?? []).map((row) => mapProduct(row as ProductRow));
 }
 
-export async function fetchCategories() {
-  const { data, error } = await supabase
+export async function fetchCategories(includeDraftProducts = false) {
+  let query = supabase
     .from("categories")
     .select("id, name, slug, products(count)")
     .order("name");
+
+  // A public category count must use the same visibility rules as the public
+  // product list. Counting drafts can invoke the admin RLS policy for anon users.
+  if (!includeDraftProducts) {
+    query = query.eq("products.is_active", true).eq("products.status", "published");
+  }
+
+  const { data, error } = await query;
 
   if (error) throw error;
   return (data ?? []).map((row) => mapCategory(row as CategoryRow));

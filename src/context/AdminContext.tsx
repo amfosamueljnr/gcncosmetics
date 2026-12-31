@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getAdminSession, supabase } from "@/lib/supabase";
+import { getAdminSession, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { Product, Category, Order } from "@/services/products";
 import { fetchCategories, fetchOrders, fetchProducts, productToRow } from "@/services/products";
 
@@ -44,14 +44,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
+      if (!isSupabaseConfigured) {
+        throw new Error("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then restart the app.");
+      }
+
+      const { isAdmin } = await getAdminSession();
       const [productsData, categoriesData] = await Promise.all([
-        fetchProducts(),
-        fetchCategories(),
+        fetchProducts(isAdmin),
+        fetchCategories(isAdmin),
       ]);
       setProducts(productsData);
       setCategories(categoriesData);
 
-      const { isAdmin } = await getAdminSession();
       if (isAdmin) {
         const [
           ordersData,
@@ -64,6 +68,8 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           supabase.from("orders").select("customer_id").in("status", ["paid", "shipped", "delivered"]),
           supabase.from("orders").select("total").eq("status", "paid"),
         ]);
+        const statsError = [totalOrders, paidCustomerRows, revenueRows].find((result) => result.error)?.error;
+        if (statsError) throw statsError;
         setOrders(ordersData);
         setDashboardStats({
           totalRevenue: revenueRows?.reduce((sum, order) => sum + Number(order.total), 0) ?? 0,
