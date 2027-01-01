@@ -43,6 +43,12 @@ function isRlsStackDepthError(error: unknown): boolean {
   return details.code === "54001" || (typeof details.message === "string" && /stack depth limit exceeded/i.test(details.message));
 }
 
+function isStatementTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const details = error as { code?: unknown; message?: unknown };
+  return details.code === "57014" || (typeof details.message === "string" && /statement timeout/i.test(details.message));
+}
+
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -74,7 +80,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         // Keep the storefront available for admin sessions until the database
         // migration that fixes recursive admin RLS policies has been applied.
-        if (!isAdmin || !isRlsStackDepthError(err)) throw err;
+        if (!isAdmin || (!isRlsStackDepthError(err) && !isStatementTimeoutError(err))) throw err;
         [productsData, categoriesData] = await Promise.all([
           fetchProducts(false),
           fetchCategories(false),

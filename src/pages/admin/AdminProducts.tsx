@@ -254,11 +254,6 @@ export default function AdminProducts() {
           <p className="font-body text-sm text-muted-foreground">{products.length} total products</p>
         </div>
         <div className="flex items-center gap-3">
-          {legacyProducts.length > 0 && (
-            <Button variant="outline" onClick={() => void migrateImagesToStorage()} disabled={migratingImages || loading}>
-              {migratingImages ? `Optimizing ${migrationProgress}/${legacyProducts.length}...` : `Optimize ${legacyProducts.length} image sets`}
-            </Button>
-          )}
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products…" className="w-56" />
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
@@ -434,6 +429,18 @@ export default function AdminProducts() {
           </Dialog>
         </div>
       </div>
+
+      {legacyProducts.length > 0 && (
+        <div className="flex flex-col gap-4 rounded-lg border border-accent/40 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium text-foreground">Move {legacyProducts.length} product image sets to Storage</p>
+            <p className="mt-1 text-sm text-muted-foreground">This one-time conversion will make product pages and admin updates much faster.</p>
+          </div>
+          <Button onClick={() => void migrateImagesToStorage()} disabled={migratingImages || loading}>
+            {migratingImages ? `Moving images ${migrationProgress}/${legacyProducts.length}...` : "Move images to Storage"}
+          </Button>
+        </div>
+      )}
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg border border-border bg-card shadow-sm overflow-hidden">
         <Table>
