@@ -213,19 +213,34 @@ export function mapOrder(row: OrderRow): Order {
 }
 
 export async function fetchProducts(includeDrafts = false) {
-  let query = supabase
-    .from("products")
-    .select("*, categories(name, slug)")
-    .eq("is_active", true);
+  const pageSize = 1;
+  const products: Product[] = [];
 
-  // Anonymous sessions can only read published products under the RLS policy.
-  // Admin sessions can also read drafts, which the dashboard needs to manage.
-  if (!includeDrafts) query = query.eq("status", "published");
+  // Product images are currently stored as data URLs in Postgres. Fetch one
+  // product per statement so a large catalog cannot hit Supabase's statement
+  // timeout while Postgres serializes every image into one response.
+  for (let offset = 0; ; offset += pageSize) {
+    let query = supabase
+      .from("products")
+      .select("*, categories(name, slug)")
+      .eq("is_active", true);
 
-  const { data, error } = await query.order("created_at", { ascending: false });
+    // Anonymous sessions can only read published products under the RLS policy.
+    // Admin sessions can also read drafts, which the dashboard needs to manage.
+    if (!includeDrafts) query = query.eq("status", "published");
 
-  if (error) throw error;
-  return (data ?? []).map((row) => mapProduct(row as ProductRow));
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) throw error;
+    const page = (data ?? []).map((row) => mapProduct(row as ProductRow));
+    products.push(...page);
+    if (page.length < pageSize) break;
+  }
+
+  return products;
 }
 
 export async function fetchCategories(includeDraftProducts = false) {
