@@ -20,6 +20,7 @@ import ContactPage from "@/pages/ContactPage";
 import CustomOrderPage from "@/pages/CustomOrderPage";
 import CheckoutPage from "@/pages/CheckoutPage";
 import WishlistPage from "@/pages/WishlistPage";
+import RoutinesPage from "@/pages/RoutinesPage";
 import NotFound from "@/pages/NotFound";
 
 import AdminLayout from "@/layouts/AdminLayout";
@@ -29,6 +30,7 @@ import AdminProducts from "@/pages/admin/AdminProducts";
 import AdminOrders from "@/pages/admin/AdminOrders";
 import AdminCategories from "@/pages/admin/AdminCategories";
 import AdminCRMPage from "@/pages/AdminCRMPage";
+import AdminRoutines from "@/pages/admin/AdminRoutines";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 const queryClient = new QueryClient();
@@ -76,6 +78,7 @@ const App = () => (
                       <Route path="orders" element={<AdminOrders />} />
                       <Route path="crm" element={<AdminCRMPage />} />
                       <Route path="categories" element={<AdminCategories />} />
+                      <Route path="routines" element={<AdminRoutines />} />
                     </Route>
                   </Route>
 
@@ -88,6 +91,7 @@ const App = () => (
                         <Routes>
                           <Route path="/" element={<HomePage />} />
                           <Route path="/shop" element={<ShopPage />} />
+                          <Route path="/routines" element={<RoutinesPage />} />
                           <Route path="/product/:id" element={<ProductDetailPage />} />
                           <Route path="/cart" element={<CartPage />} />
                           <Route path="/about" element={<AboutPage />} />

@@ -9,6 +9,7 @@ import logoImage from "@/assets/IMG_9442.png";
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "Shop", href: "/shop" },
+  { label: "My Routine", href: "/routines" },
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];

@@ -4,6 +4,7 @@ import {
   ShoppingCart,
   Users,
   FolderOpen,
+  ListChecks,
   ArrowLeft,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
@@ -26,6 +27,7 @@ const items = [
   { title: "Orders", url: "/admin/orders", icon: ShoppingCart },
   { title: "Customers", url: "/admin/crm", icon: Users },
   { title: "Categories", url: "/admin/categories", icon: FolderOpen },
+  { title: "Routines", url: "/admin/routines", icon: ListChecks },
 ];
 
 export function AdminSidebar() {
