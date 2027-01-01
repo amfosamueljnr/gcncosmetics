@@ -155,9 +155,14 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       if (!current) throw new Error("Product not found.");
       const next = { ...current, ...updates };
       const categoryId = await categoryIdForSlug(next.category);
+      const row = productToRow(next, categoryId);
+      const imagesUnchanged = current.images.length === next.images.length
+        && current.images.every((image, index) => image === next.images[index]);
+      const { images, ...rowWithoutImages } = row;
+      const payload = imagesUnchanged ? rowWithoutImages : { ...rowWithoutImages, images };
       const { error: updateError } = await supabase
         .from("products")
-        .update(productToRow(next, categoryId))
+        .update(payload)
         .eq("id", id)
         .select("id")
         .single();

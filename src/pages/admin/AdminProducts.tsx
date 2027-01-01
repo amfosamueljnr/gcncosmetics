@@ -51,6 +51,36 @@ function describeSaveError(error: unknown) {
   return "Please try again.";
 }
 
+async function compressImageBlob(blob: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(blob);
+  const maxDimension = 1600;
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not prepare this image.");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const compressed = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not compress this image.")), "image/webp", 0.8);
+  });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the compressed image."));
+    reader.onerror = () => reject(new Error("Could not read the compressed image."));
+    reader.readAsDataURL(compressed);
+  });
+}
+
+async function compressImageUrl(image: string): Promise<string> {
+  if (!image.startsWith("data:image/")) return image;
+  const response = await fetch(image);
+  if (!response.ok) throw new Error("Could not read an existing product image.");
+  return compressImageBlob(await response.blob());
+}
+
 export default function AdminProducts() {
   const { products, categories, loading, error, addProduct, updateProduct, deleteProduct } = useAdmin();
   const [search, setSearch] = useState("");
@@ -80,11 +110,14 @@ export default function AdminProducts() {
       return;
     }
     try {
+      const imagesChanged = editing && JSON.stringify(form.images) !== JSON.stringify(editing.images);
+      const images = imagesChanged ? await Promise.all(form.images.map(compressImageUrl)) : form.images;
+      const productToSave = { ...form, images };
       if (editing) {
-        await updateProduct(editing.id, form);
+        await updateProduct(editing.id, productToSave);
         toast({ title: "Product updated" });
       } else {
-        await addProduct(form);
+        await addProduct(productToSave);
         toast({ title: "Product created" });
       }
       setDialogOpen(false);
@@ -142,12 +175,13 @@ export default function AdminProducts() {
     if (files.length === 0) return;
 
     try {
-      const images = await Promise.all(files.map((file) => new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(`Could not read ${file.name}.`));
-        reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-        reader.readAsDataURL(file);
-      })));
+      const images = await Promise.all(files.map(async (file) => {
+        try {
+          return await compressImageBlob(file);
+        } catch {
+          throw new Error(`Could not read or compress ${file.name}.`);
+        }
+      }));
 
       setForm((current) => ({ ...current, images: [...current.images, ...images] }));
       toast({ title: `${images.length} image${images.length === 1 ? "" : "s"} added` });
