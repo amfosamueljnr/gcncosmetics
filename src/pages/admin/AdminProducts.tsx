@@ -18,6 +18,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabase";
 import type { Product } from "@/services/products";
 
 const emptyProduct: Omit<Product, "id"> = {
@@ -51,7 +52,7 @@ function describeSaveError(error: unknown) {
   return "Please try again.";
 }
 
-async function compressImageBlob(blob: Blob): Promise<string> {
+async function compressImageBlob(blob: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(blob);
   const maxDimension = 1600;
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
@@ -63,30 +64,47 @@ async function compressImageBlob(blob: Blob): Promise<string> {
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
 
-  const compressed = await new Promise<Blob>((resolve, reject) => {
+  return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not compress this image.")), "image/webp", 0.8);
   });
+}
+
+async function blobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the compressed image."));
     reader.onerror = () => reject(new Error("Could not read the compressed image."));
-    reader.readAsDataURL(compressed);
+    reader.readAsDataURL(blob);
   });
 }
 
-async function compressImageUrl(image: string): Promise<string> {
-  if (!image.startsWith("data:image/")) return image;
+async function uploadProductImage(blob: Blob, folder = "uploads", allowInlineFallback = false): Promise<string> {
+  const path = `${folder}/${crypto.randomUUID()}.webp`;
+  const { error } = await supabase.storage.from("product-images").upload(path, blob, {
+    cacheControl: "31536000",
+    contentType: "image/webp",
+  });
+  if (error) {
+    if (allowInlineFallback && /bucket not found/i.test(error.message)) return blobAsDataUrl(blob);
+    throw error;
+  }
+  return supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+}
+
+async function uploadLegacyImage(image: string, folder: string): Promise<string> {
   const response = await fetch(image);
   if (!response.ok) throw new Error("Could not read an existing product image.");
-  return compressImageBlob(await response.blob());
+  return uploadProductImage(await compressImageBlob(await response.blob()), folder);
 }
 
 export default function AdminProducts() {
-  const { products, categories, loading, error, addProduct, updateProduct, deleteProduct } = useAdmin();
+  const { products, categories, loading, error, refresh, addProduct, updateProduct, deleteProduct } = useAdmin();
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<Omit<Product, "id">>(emptyProduct);
+  const [migratingImages, setMigratingImages] = useState(false);
+  const [migrationProgress, setMigrationProgress] = useState(0);
 
   const filtered = products.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
@@ -111,7 +129,9 @@ export default function AdminProducts() {
     }
     try {
       const imagesChanged = editing && JSON.stringify(form.images) !== JSON.stringify(editing.images);
-      const images = imagesChanged ? await Promise.all(form.images.map(compressImageUrl)) : form.images;
+      const images = imagesChanged
+        ? await Promise.all(form.images.map((image) => image.startsWith("data:image/") ? uploadLegacyImage(image, editing.id) : image))
+        : form.images;
       const productToSave = { ...form, images };
       if (editing) {
         await updateProduct(editing.id, productToSave);
@@ -177,9 +197,9 @@ export default function AdminProducts() {
     try {
       const images = await Promise.all(files.map(async (file) => {
         try {
-          return await compressImageBlob(file);
+          return await uploadProductImage(await compressImageBlob(file), "uploads", true);
         } catch {
-          throw new Error(`Could not read or compress ${file.name}.`);
+          throw new Error(`Could not compress or upload ${file.name}.`);
         }
       }));
 
@@ -198,6 +218,34 @@ export default function AdminProducts() {
     updateField("images", form.images.filter((_, i) => i !== index));
   };
 
+  const legacyProducts = products.filter((product) => product.images.some((image) => image.startsWith("data:image/")));
+
+  const migrateImagesToStorage = async () => {
+    setMigratingImages(true);
+    setMigrationProgress(0);
+    try {
+      for (const [index, product] of legacyProducts.entries()) {
+        const images = await Promise.all(product.images.map((image) =>
+          image.startsWith("data:image/") ? uploadLegacyImage(image, product.id) : Promise.resolve(image)
+        ));
+        const { error: updateError } = await supabase
+          .from("products")
+          .update({ images })
+          .eq("id", product.id)
+          .select("id")
+          .single();
+        if (updateError) throw updateError;
+        setMigrationProgress(index + 1);
+      }
+      await refresh();
+      toast({ title: "Product images optimized", description: "Images now load from Supabase Storage." });
+    } catch (err) {
+      toast({ title: "Image migration stopped", description: describeSaveError(err), variant: "destructive" });
+    } finally {
+      setMigratingImages(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -206,6 +254,11 @@ export default function AdminProducts() {
           <p className="font-body text-sm text-muted-foreground">{products.length} total products</p>
         </div>
         <div className="flex items-center gap-3">
+          {legacyProducts.length > 0 && (
+            <Button variant="outline" onClick={() => void migrateImagesToStorage()} disabled={migratingImages || loading}>
+              {migratingImages ? `Optimizing ${migrationProgress}/${legacyProducts.length}...` : `Optimize ${legacyProducts.length} image sets`}
+            </Button>
+          )}
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products…" className="w-56" />
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>

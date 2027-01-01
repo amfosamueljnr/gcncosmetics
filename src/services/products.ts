@@ -213,13 +213,7 @@ export function mapOrder(row: OrderRow): Order {
 }
 
 export async function fetchProducts(includeDrafts = false) {
-  const pageSize = 1;
-  const products: Product[] = [];
-
-  // Product images are currently stored as data URLs in Postgres. Fetch one
-  // product per statement so a large catalog cannot hit Supabase's statement
-  // timeout while Postgres serializes every image into one response.
-  for (let offset = 0; ; offset += pageSize) {
+  const buildQuery = () => {
     let query = supabase
       .from("products")
       .select("*, categories(name, slug)")
@@ -229,17 +223,27 @@ export async function fetchProducts(includeDrafts = false) {
     // Admin sessions can also read drafts, which the dashboard needs to manage.
     if (!includeDrafts) query = query.eq("status", "published");
 
-    const { data, error } = await query
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
+    return query.order("created_at", { ascending: false }).order("id", { ascending: true });
+  };
 
+  const { data: allData, error: allError } = await buildQuery();
+  if (!allError) return (allData ?? []).map((row) => mapProduct(row as ProductRow));
+
+  const isStatementTimeout = allError.code === "57014" || /statement timeout/i.test(allError.message);
+  if (!isStatementTimeout) throw allError;
+
+  // Legacy inline images can make the full catalog query exceed Postgres's
+  // statement timeout. Fall back to smaller statements until they are moved
+  // to Storage; once migrated, the first query succeeds quickly.
+  const pageSize = 1;
+  const products: Product[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await buildQuery().range(offset, offset + pageSize - 1);
     if (error) throw error;
     const page = (data ?? []).map((row) => mapProduct(row as ProductRow));
     products.push(...page);
     if (page.length < pageSize) break;
   }
-
   return products;
 }
 
