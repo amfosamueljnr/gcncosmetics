@@ -99,7 +99,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           fetchOrders(),
           supabase.from("orders").select("*", { count: "exact", head: true }).in("status", ["paid", "shipped", "delivered"]),
           supabase.from("orders").select("customer_id").in("status", ["paid", "shipped", "delivered"]),
-          supabase.from("orders").select("total").eq("status", "paid"),
+          supabase.from("orders").select("total").in("status", ["paid", "shipped", "delivered"]),
         ]);
         const statsError = [totalOrders, paidCustomerRows, revenueRows].find((result) => result.error)?.error;
         if (statsError) throw statsError;
