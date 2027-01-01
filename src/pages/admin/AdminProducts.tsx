@@ -28,6 +28,7 @@ const emptyProduct: Omit<Product, "id"> = {
   price: 0,
   description: "",
   materials: "",
+  howToUse: "",
   volumePricing: {},
   images: [],
   sizes: [],
@@ -343,6 +344,16 @@ export default function AdminProducts() {
                 <div className="grid gap-2">
                   <Label>Materials</Label>
                   <Textarea rows={2} value={form.materials} onChange={(e) => updateField("materials", e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="product-how-to-use">How to Use</Label>
+                  <Textarea
+                    id="product-how-to-use"
+                    rows={5}
+                    placeholder="Add clear usage steps for customers."
+                    value={form.howToUse}
+                    onChange={(e) => updateField("howToUse", e.target.value)}
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">

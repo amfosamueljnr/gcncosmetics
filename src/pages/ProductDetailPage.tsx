@@ -21,7 +21,7 @@ export default function ProductDetailPage() {
   const touchStartX = useRef<number | null>(null);
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState<"description" | "materials">("description");
+  const [activeTab, setActiveTab] = useState<"description" | "materials" | "howToUse">("description");
   const images = product?.images.filter(Boolean) ?? [];
 
   useEffect(() => {
@@ -285,8 +285,8 @@ export default function ProductDetailPage() {
 
             {/* Tabs */}
             <div className="mt-10 border-t border-border pt-8">
-              <div className="flex gap-6 border-b border-border">
-                {(["description", "materials"] as const).map((tab) => (
+              <div className="flex flex-wrap gap-6 border-b border-border">
+                {(["description", "materials", "howToUse"] as const).map((tab) => (
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
@@ -294,7 +294,7 @@ export default function ProductDetailPage() {
                       activeTab === tab ? "text-primary" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {tab === "materials" ? "Notes" : "Description"}
+                    {tab === "materials" ? "Notes" : tab === "howToUse" ? "How to Use" : "Description"}
                     {activeTab === tab && (
                       <motion.div
                         layoutId="tab-indicator"
@@ -305,9 +305,10 @@ export default function ProductDetailPage() {
                   </button>
                 ))}
               </div>
-              <div className="mt-6 font-body text-sm leading-relaxed text-muted-foreground">
+              <div className="mt-6 whitespace-pre-line font-body text-sm leading-relaxed text-muted-foreground">
                 {activeTab === "description" && product.description}
                 {activeTab === "materials" && product.materials}
+                {activeTab === "howToUse" && (product.howToUse || "Usage instructions have not been added yet.")}
               </div>
             </div>
           </motion.div>

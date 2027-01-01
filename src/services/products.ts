@@ -16,6 +16,7 @@ export interface Product {
   discountPrice?: number;
   description: string;
   materials: string;
+  howToUse: string;
   volumePricing?: Record<string, VolumePrice>;
   images: string[];
   sizes: string[];
@@ -105,6 +106,7 @@ type ProductRow = {
   discount_price: number | null;
   description: string | null;
   materials: string | null;
+  how_to_use: string | null;
   volume_pricing: Record<string, VolumePrice> | null;
   images: string[] | null;
   sizes: string[] | null;
@@ -146,6 +148,7 @@ export function mapProduct(row: ProductRow): Product {
     discountPrice: row.discount_price ?? undefined,
     description: row.description ?? "",
     materials: row.materials ?? "",
+    howToUse: row.how_to_use ?? "",
     volumePricing: (row.volume_pricing as Record<string, VolumePrice>) ?? {},
     images: row.images ?? [],
     sizes: row.sizes ?? [],
@@ -169,6 +172,7 @@ export function productToRow(product: Omit<Product, "id" | "categoryName">, cate
     discount_price: product.discountPrice ?? null,
     description: product.description,
     materials: product.materials,
+    how_to_use: product.howToUse,
     volume_pricing: product.volumePricing ?? {},
     images: product.images,
     sizes: product.sizes,
