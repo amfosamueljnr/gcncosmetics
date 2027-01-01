@@ -105,7 +105,7 @@ export default function HomePage() {
                 viewport={{ once: true }}
                 transition={{ ...spring, delay: i * 0.1 }}
               >
-                <Link to={`/shop?category=${cat.slug}`} className="group relative block aspect-[3/4] overflow-hidden rounded-card">
+                <Link to={`/shop?category=${encodeURIComponent(cat.slug)}`} className="group relative block aspect-[3/4] overflow-hidden rounded-card">
                   <img
                     src={[categoryFirst, categorySkin, categoryThird][i]}
                     alt={cat.name}
@@ -114,7 +114,7 @@ export default function HomePage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-foreground/60 to-transparent" />
                   <div className="absolute bottom-6 left-6">
-                    <h3 className="font-display text-2xl font-bold text-background">{cat.name}</h3>
+                    <h3 className="font-display text-2xl font-bold text-background">{cat.name.trim()}</h3>
                     <p className="label-uppercase mt-1 flex items-center gap-1 text-background/80 text-[11px]">
                       Discover <ArrowRight className="h-3 w-3" />
                     </p>

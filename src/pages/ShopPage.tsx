@@ -8,6 +8,7 @@ import { useAdmin } from "@/context/AdminContext";
 import type { Category } from "@/services/products";
 
 type SortOption = "newest" | "price-asc" | "price-desc" | "popular";
+const normalizeCategorySlug = (slug: string) => slug.trim().toLowerCase();
 
 export default function ShopPage() {
   const { getPublishedProducts, categories, loading, error } = useAdmin();
@@ -25,7 +26,7 @@ export default function ShopPage() {
   const filtered = useMemo(() => {
     let result = products.filter((p) => {
       if (gender !== "all" && p.gender !== gender && p.gender !== "unisex") return false;
-      if (category !== "all" && p.category !== category) return false;
+      if (category !== "all" && normalizeCategorySlug(p.category) !== normalizeCategorySlug(category)) return false;
       if (p.price < priceRange[0] || p.price > priceRange[1]) return false;
       return true;
     });
@@ -48,7 +49,7 @@ export default function ShopPage() {
 
   const activeFilters = [
     gender !== "all" && gender,
-    category !== "all" && category,
+    category !== "all" && category.trim(),
   ].filter(Boolean) as string[];
 
   return (
@@ -253,7 +254,7 @@ function FilterPanel({
               key={c.slug}
               onClick={() => setCategory(c.slug)}
               className={`flex w-full items-center justify-between rounded-md px-3 py-2 font-body text-sm transition-colors ${
-                category === c.slug
+                normalizeCategorySlug(category) === normalizeCategorySlug(c.slug)
                   ? "bg-primary/10 text-primary font-semibold"
                   : "text-muted-foreground hover:bg-secondary"
               }`}
